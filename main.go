@@ -32,11 +32,15 @@ type Recipe struct {
 var ctx context.Context
 var err error
 var client *mongo.Client
-var collection *mongo.Collection
+var collectionRecipes *mongo.Collection
+var collectionUsers *mongo.Collection
 var redisClient *redis.Client
 
 // From RecipeHandler
 var recipeHandler *handlers.RecipeHandler
+
+// From AuthHandler
+var authHandler *handlers.AuthHandler
 
 func init() {
 	log.Println("Initializing the init() function...")
@@ -56,8 +60,8 @@ func init() {
 		log.Fatal("Failed to ping mongodb", err)
 	}
 	log.Print("Connected to mongodb client")
-	collection = client.Database("recipeDB").Collection("recipes")
-	log.Print("Connected to mongodb collection")
+	collectionRecipes = client.Database("recipeDB").Collection("recipes")
+	log.Print("Connected to mongodb collection recipes")
 
 	//Setup Redis
 	redisClient = redis.NewClient(&redis.Options{
@@ -71,7 +75,10 @@ func init() {
 	//status := redisClient.Ping
 	//log.Printf("Redis Status: %v", status)
 	log.Print("Connected to redis client")
-	recipeHandler = handlers.NewRecipesHandler(ctx, collection, redisClient)
+	recipeHandler = handlers.NewRecipesHandler(ctx, collectionRecipes, redisClient)
+	log.Println("Initialize Authentication Handler")
+	collectionUsers = client.Database("recipeDB").Collection("users")
+	authHandler = handlers.NewAuthHandler(ctx, collectionUsers)
 }
 
 // Swagger Documentation
@@ -105,12 +112,23 @@ func main() {
 	//RECIPE APIs
 	engine.GET("/recipes", recipeHandler.GetRecipes)
 	engine.GET("/recipe/:id", recipeHandler.GetRecipeById)
+	engine.POST("/signup", authHandler.SignUpHandler)
+	//engine.POST("/recipe", recipeHandler.InsertRecipe)
+	//engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
+	//engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
+
+	//Swagger Route
+	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+	//AUTH APIs
+	engine.POST("/signin", authHandler.SignInHandler)
+
+	//AUTH Middleware
+	engine.Use(authHandler.AuthMiddleware())
 	engine.POST("/recipe", recipeHandler.InsertRecipe)
 	engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
 	engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
 
-	//Swagger Route
-	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	//start the server
 	if err := engine.Run(":8088"); err != nil {
 		log.Fatalf("Failed to start server: %v", err)
