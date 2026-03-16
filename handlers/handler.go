@@ -151,7 +151,7 @@ func (h *RecipeHandler) InsertRecipe(c *gin.Context) {
 	}
 	//Invalidate cache
 	h.redisClient.Del(h.ctx, "recipes")
-	c.JSON(http.StatusCreated, gin.H{"message": "Recipe Successfully Created"})
+	c.JSON(http.StatusCreated, Recipe)
 }
 
 // Swagger Documentation
@@ -197,7 +197,7 @@ func (h *RecipeHandler) UpdateRecipeById(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update the recipe"})
 		return
 	}
-	msg := fmt.Sprintf("Recipe Successfully Updated %v", objectId)
+	msg := fmt.Sprintf("Recipe Successfully Updated %v", recipeId)
 	//After update invalidate cache
 	h.redisClient.Del(h.ctx, "recipes")
 	c.JSON(http.StatusOK, gin.H{"message": msg})
