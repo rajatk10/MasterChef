@@ -284,3 +284,27 @@ A JWT is a single string made of three parts separated by dots (`xxxxx.yyyyy.zzz
    tokenString, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
    ```
    This `tokenString` is what you send back to the user to include in future requests!
+
+---
+
+## 16. HTTPS, SSL Certificates, and Ngrok (Reverse Proxies)
+
+When developing a REST API, you need to secure the traffic using HTTPS (TLS/SSL). 
+### Create local certificates
+`openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout certs/localhost.key -out certs/localhost.crt`
+
+### Why Local Certificates Say "Not Trusted"
+If you generate a certificate locally using `openssl` (a self-signed certificate) and run your Gin server with `engine.RunTLS(...)`, your browser will show a "Not Trusted" warning. This happens because browsers only trust certificates signed by pre-installed, global "Certificate Authorities" (CAs) like Let's Encrypt or DigiCert. Your self-signed cert is technically encrypted, but the browser cannot verify *who* created it.
+
+### How Ngrok Solves This for Local Development
+When you run `ngrok http 8088`, Ngrok acts as a reverse proxy:
+1. **The Public Leg (Encrypted):** Ngrok generates a public URL (e.g., `https://1234.ngrok-free.app`) with a valid, globally trusted Let's Encrypt certificate. External users hit this URL, and their browser shows a green padlock.
+2. **The Tunnel Leg (Encrypted):** Ngrok tunnels the HTTPS traffic securely to your local machine.
+3. **The Local Leg (Unencrypted):** The Ngrok agent on your Mac decrypts the traffic and forwards it as standard HTTP to your Go server running on `localhost:8088`.
+
+Because of this, your Go application does not need to handle certificates directly. You just run `engine.Run(":8088")`. External users interact with your API by replacing `http://localhost:8088` with the Ngrok URL in their `curl` commands, Postman, or UI applications.
+
+### Production Deployment Options
+In a real production environment (like AWS or DigitalOcean), you have two main options:
+1. **Reverse Proxy (Industry Standard):** You place a proxy server (Nginx, Caddy, AWS ALB) in front of your Go app. The proxy handles Let's Encrypt certificates and TLS decryption, then forwards plain HTTP to your internal Go server.
+2. **Go Handles TLS Directly:** You configure your Go app to fetch and manage Let's Encrypt certificates itself (e.g., using `golang.org/x/crypto/acme/autocert`), binding directly to port 443.
