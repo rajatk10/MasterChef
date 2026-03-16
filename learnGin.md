@@ -253,3 +253,34 @@ recipes := make([]Recipe, 0)
 // MUST pass a pointer (&recipes) so the function can modify the slice!
 err := json.Unmarshal([]byte(val), &recipes)
 ```
+
+---
+
+## 15. JWT Authentication Flow
+
+JSON Web Tokens (JWT) act like secure "VIP passes" for your API. Instead of sending a username/password with every request, the user logs in once and gets a temporary token.
+
+### The Structure of a JWT
+A JWT is a single string made of three parts separated by dots (`xxxxx.yyyyy.zzzzz`):
+1. **Header:** Metadata about the token (e.g., the math algorithm used, like `HS256`).
+2. **Payload (Claims):** The actual data you want to store (e.g., username, expiration time). *Note: This is just base64 encoded, NOT encrypted. Anyone can read it, so don't put passwords here!*
+3. **Signature:** A cryptographic stamp made by hashing the Header + Payload using your Server's Secret Key. This proves the token hasn't been altered.
+
+### How to Create a Token (Sign-In)
+
+1. **Validate Credentials:** Check if the provided username and password are correct (e.g., check against a database).
+2. **Create Claims:** "Claims" are the data written on the token (like the username and an expiration time).
+   ```go
+   claims := &Claims{Username: "admin", StandardClaims: jwt.StandardClaims{ExpiresAt: time.Now().Add(30 * time.Minute).Unix()}}
+   ```
+3. **Initialize the Token:** Create the token structure in memory using a specific math algorithm (like HS256).
+   ```go
+   token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+   ```
+4. **Stamp with Secret Key:** The server signs the token using a secret string. 
+   - **What is it?** It is a local string that lives *only* on your server. You can technically use any string you want (e.g., `"my_secret_password"`).
+   - **Why is it important?** If someone guesses or steals this string, they can forge their own valid tokens. In production, this should be a long, random, cryptographically secure string loaded from an `.env` file and *never* committed to GitHub.
+   ```go
+   tokenString, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
+   ```
+   This `tokenString` is what you send back to the user to include in future requests!
