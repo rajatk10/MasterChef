@@ -2,18 +2,24 @@ package main
 
 import (
 	"context"
+	"framework-api/utils"
+
+	//"crypto/tls"
 	"framework-api/handlers"
 	"os"
 
 	_ "framework-api/docs"
-	"log"
 	"net/http"
 	"time"
 
+	"github.com/MicahParks/keyfunc/v2"
+	"github.com/elastic/go-elasticsearch/v9"
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
+	"go.uber.org/zap"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -33,7 +39,6 @@ var ctx context.Context
 var err error
 var client *mongo.Client
 var collectionRecipes *mongo.Collection
-var collectionUsers *mongo.Collection
 var redisClient *redis.Client
 
 // From RecipeHandler
@@ -42,26 +47,39 @@ var recipeHandler *handlers.RecipeHandler
 // From AuthHandler
 var authHandler *handlers.AuthHandler
 
+// For AWS Service
+var region string
+var userPoolID string
+var clientID string
+var issuer string
+var jwks *keyfunc.JWKS
+var logger *zap.Logger
+var loggerCleanup func()
+
 func init() {
-	log.Println("Initializing the init() function...")
+	logger, loggerCleanup, err = utils.InitLogger()
+	if err != nil {
+		panic(err)
+	}
+	zap.ReplaceGlobals(logger)
+	logger.Info("Initializing the init() function...")
 	ctx = context.Background()
 	//MONGODB_HOST := "mongodb://localhost:27017"
 	mongoDBUri := os.Getenv("MONGODB_URI")
 	if mongoDBUri == "" {
-		log.Fatal("MONGODB_URI is not set")
-		os.Exit(1)
+		logger.Fatal("MONGODB_URI is not set")
 	}
 	//client, err = mongo.Connect(options.Client().ApplyURI("mongodb://localhost:27017"))
 	client, err = mongo.Connect(options.Client().ApplyURI(mongoDBUri))
 	if err != nil {
-		log.Fatal("Failed to connect to mongodb", err)
+		logger.Fatal("Failed to connect to mongodb", zap.Error(err))
 	}
 	if err = client.Ping(ctx, nil); err != nil {
-		log.Fatal("Failed to ping mongodb", err)
+		logger.Fatal("Failed to ping mongodb", zap.Error(err))
 	}
-	log.Print("Connected to mongodb client")
+	logger.Info("Connected to mongodb client")
 	collectionRecipes = client.Database("recipeDB").Collection("recipes")
-	log.Print("Connected to mongodb collection recipes")
+	logger.Info("Connected to mongodb collection recipes")
 
 	//Setup Redis
 	redisClient = redis.NewClient(&redis.Options{
@@ -70,15 +88,37 @@ func init() {
 		DB:       0,  // use default DB
 	})
 	if err := redisClient.Ping(ctx).Err(); err != nil {
-		log.Fatal("Failed to connect to redis", err)
+		logger.Fatal("Failed to connect to redis", zap.Error(err))
 	}
 	//status := redisClient.Ping
 	//log.Printf("Redis Status: %v", status)
-	log.Print("Connected to redis client")
-	recipeHandler = handlers.NewRecipesHandler(ctx, collectionRecipes, redisClient)
-	log.Println("Initialize Authentication Handler")
-	collectionUsers = client.Database("recipeDB").Collection("users")
-	authHandler = handlers.NewAuthHandler(ctx, collectionUsers)
+	logger.Info("Connected to redis client")
+	//Setup Elasticsearch
+	elasticSearchUri := os.Getenv("ELASTICSEARCH_URI")
+	elasticSearchCfg := elasticsearch.Config{
+		Addresses: []string{
+			elasticSearchUri,
+		},
+	}
+	elasticsearchClient, err := elasticsearch.NewClient(elasticSearchCfg)
+	if err != nil {
+		logger.Fatal("Failed to connect to elasticsearch", zap.Error(err))
+	} else {
+		logger.Info("Connected to elasticsearch")
+	}
+
+	//Setup AWS
+	region = os.Getenv("AWS_REGION")
+	userPoolID = os.Getenv("AWS_USER_POOL_ID")
+	clientID = os.Getenv("AWS_CLIENT_ID")
+	issuer = os.Getenv("AWS_ISSUER")
+	jwks, err = handlers.InitCognitoJWKS(region, userPoolID)
+	if err != nil {
+		logger.Fatal("Failed to initialize AWS Cognito JWKS", zap.Error(err))
+	}
+	recipeHandler = handlers.NewRecipesHandler(ctx, collectionRecipes, redisClient, elasticsearchClient)
+	logger.Info("Initialize Authentication Handler")
+	authHandler = handlers.NewAuthHandler()
 }
 
 // Swagger Documentation
@@ -98,13 +138,25 @@ func init() {
 // @BasePath /
 
 func main() {
-	log.Println("Initializing server...")
+	if loggerCleanup != nil {
+		defer loggerCleanup()
+	}
+	logger.Info("Initializing server-main now...")
 	engine := gin.Default()
-
+	engine.LoadHTMLGlob("static/*.html")
+	engine.Static("/static", "static")
+	engine.StaticFile("/favicon.ico", "static/images/cooking.png")
+	//Setting up CORS
+	engine.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"http://localhost:3000"},
+		AllowMethods:     []string{"GET", "OPTIONS", "HEAD"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		ExposeHeaders:    []string{"Content-Length"},
+		AllowCredentials: true,
+		MaxAge:           24 * time.Hour,
+	}))
 	//Check Server API status
-	engine.GET("/", func(c *gin.Context) {
-		c.JSON(http.StatusOK, "Welcome to Recipe APIs")
-	})
+	engine.GET("/", recipeHandler.HomePageHandler)
 	engine.GET("/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, "pong")
 	})
@@ -112,26 +164,21 @@ func main() {
 	//RECIPE APIs
 	engine.GET("/recipes", recipeHandler.GetRecipes)
 	engine.GET("/recipe/:id", recipeHandler.GetRecipeById)
-	engine.POST("/signup", authHandler.SignUpHandler)
-	//engine.POST("/recipe", recipeHandler.InsertRecipe)
-	//engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
-	//engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
+	engine.GET("/recipes/search", recipeHandler.SearchRecipeInElasticStore)
 
 	//Swagger Route
 	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
-	//AUTH APIs
-	engine.POST("/signin", authHandler.SignInHandler)
-
-	//AUTH Middleware
-	engine.Use(authHandler.AuthMiddleware())
+	//AUTH Middleware (Protects the routes below)
+	//engine.Use(authHandler.AuthMiddleware(jwks, issuer, clientID))
 	engine.POST("/recipe", recipeHandler.InsertRecipe)
 	engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
 	engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
+	//Setting up CORS
 
 	//start the server
 	if err := engine.Run(":8088"); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
+		logger.Fatal("Failed to start server", zap.Error(err))
 	}
 
 	//engine.RunTLS(":443", "certs/localhost.crt", "certs/localhost.key")

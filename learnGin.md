@@ -308,3 +308,132 @@ Because of this, your Go application does not need to handle certificates direct
 In a real production environment (like AWS or DigitalOcean), you have two main options:
 1. **Reverse Proxy (Industry Standard):** You place a proxy server (Nginx, Caddy, AWS ALB) in front of your Go app. The proxy handles Let's Encrypt certificates and TLS decryption, then forwards plain HTTP to your internal Go server.
 2. **Go Handles TLS Directly:** You configure your Go app to fetch and manage Let's Encrypt certificates itself (e.g., using `golang.org/x/crypto/acme/autocert`), binding directly to port 443.
+
+---
+
+## 17. Project Revision Notes (Zap + Cognito + Elasticsearch + React)
+
+### A) Zap Logging in Go (Global Logger Pattern)
+
+#### What was implemented
+- Custom logger initialization in `utils/logger.go`
+- Dual outputs in dev mode: console + file (`gin-RecipeApi.log`)
+- Global logger registration via `zap.ReplaceGlobals(logger)`
+- Application logs migrated from std `log` package to `zap.L()` usage
+
+#### Core concepts to remember
+- `zap.L()` gives the globally configured structured logger (`*zap.Logger`)
+- `zap.S()` gives sugared logger (`*zap.SugaredLogger`) for `Infof` style
+- Use `zap.L()` in API handlers/services for typed fields and consistency
+- `AddStacktrace(zap.ErrorLevel)` avoids stack traces on every `Info` log
+- `cleanup()` should call `logger.Sync()` and close log file handle
+
+#### Quick pattern
+```go
+logger, cleanup, err := utils.InitLogger()
+if err != nil { panic(err) }
+zap.ReplaceGlobals(logger)
+defer cleanup()
+
+zap.L().Info("Recipe fetched", zap.String("recipe_id", id))
+```
+
+---
+
+### B) AWS Cognito JWT Validation in Gin Middleware
+
+#### What was implemented
+- JWKS fetched from Cognito endpoint:
+  - `https://cognito-idp.<region>.amazonaws.com/<userPoolID>/.well-known/jwks.json`
+- Middleware validates bearer token using Cognito public keys
+
+#### Environment variables required (Cognito)
+
+These must be configured for Cognito auth to work in this project:
+
+- `AWS_REGION` (example: `ap-south-1`)
+- `AWS_USER_POOL_ID` (example: `ap-south-1_xxxxxxxx`)
+- `AWS_CLIENT_ID` (App client ID from Cognito)
+- `AWS_ISSUER` (expected token issuer URL)
+
+Example values (for local `.env` style setup):
+
+```bash
+AWS_REGION=ap-south-1
+AWS_USER_POOL_ID=ap-south-1_XXXXXXXXX
+AWS_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
+AWS_ISSUER=https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_XXXXXXXXX
+```
+
+How these are used:
+- `AWS_REGION` + `AWS_USER_POOL_ID` build the JWKS URL
+- `AWS_ISSUER` is matched against JWT claim `iss`
+- `AWS_CLIENT_ID` is matched against `client_id` or `aud`
+
+#### Validation checks done in middleware
+- Token parse/signature validity
+- `iss` (issuer) must match expected issuer
+- `client_id` or `aud` must match expected client ID
+- `token_use` should be `access`
+
+#### Flow summary
+1. Read `Authorization: Bearer <token>`
+2. Parse JWT with `jwks.Keyfunc`
+3. Validate claims (`iss`, audience/client, token use)
+4. Set `userID` in Gin context for downstream handlers
+
+---
+
+### C) Elasticsearch Integration for Recipe Search
+
+#### Why Elasticsearch here
+- Faster and richer text search than direct DB scans
+- Supports fuzzy matching and relevance scoring
+
+#### Search endpoint shape
+- Endpoint: `GET /recipes/search`
+- Query params:
+  - `q` = full text search over `name` and `tags`
+  - `tag` = exact filter on tag
+
+#### Query design used
+- `bool.should` for `q` (name + tags)
+- `minimum_should_match: 1` when `q` present
+- `bool.filter` with `term` on `tags.keyword` for exact tag
+- `_source` filtering for lightweight response fields:
+  - `id`, `name`, `tags`, `imageUrl`
+
+#### CRUD sync concept
+- MongoDB remains source of truth
+- On insert/update/delete in MongoDB:
+  - Update Redis cache keys (`recipes`, `recipe:<id>`)
+  - Index/delete document in Elasticsearch
+
+---
+
+### D) React Search UI Integration
+
+#### UX behavior implemented
+- Search bar to query recipes by name/tag
+- Calls `GET /recipes/search?q=<text>`
+- Displays lightweight result cards
+- Clickable highlighted recipe ID fetches full recipe via `GET /recipe/:id`
+- Includes clear/back navigation for easy browse flow
+
+#### State concepts used
+- `searchText`, `searchResults`, `searchedRecipe`, `searchError`
+- Conditional rendering:
+  - Full result list view
+  - Single full-recipe detail view
+
+---
+
+### E) Small Performance/Behavior Learnings
+
+- First cache hit may still be slower due to warm-up/network/runtime factors
+- Subsequent Redis hits are typically faster
+- Gin 301 messages can come from trailing-slash normalization behavior
+- Keep route order clear to avoid path conflicts (`/recipes/search` before dynamic routes where relevant)
+
+---
+
