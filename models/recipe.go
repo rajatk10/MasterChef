@@ -13,4 +13,12 @@ type Recipe struct {
 	Ingredients  []string      `json:"ingredients" bson:"ingredients"`
 	Instructions []string      `json:"instructions" bson:"instructions"`
 	PublishedAt  time.Time     `json:"publishedAt" bson:"publishedAt"`
+	ImageURL     string        `json:"imageUrl" bson:"imageUrl"`
+}
+
+type RecipeSearchResult struct {
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Tags     []string `json:"tags"`
+	ImageURL string   `json:"imageUrl"`
 }
