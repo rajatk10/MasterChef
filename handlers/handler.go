@@ -102,26 +102,45 @@ func (h *RecipeHandler) GetRecipes(c *gin.Context) {
 // @Router /recipe/{id} [get]
 func (h *RecipeHandler) GetRecipeById(c *gin.Context) {
 	recipeId := c.Param("id")
-	log.Printf("Updating recipe with id: %v", recipeId)
-	var recipe models.Recipe
-	objectId, err := bson.ObjectIDFromHex(recipeId)
-	if err != nil {
-		log.Printf("Failed to convert ID to ObjectID: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
-		return
-	}
-	err = h.collection.FindOne(h.ctx, bson.M{"_id": objectId}).Decode(&recipe)
-	if err != nil {
-		if err == mongo.ErrNoDocuments {
-			log.Printf("Failed to find recipe with id: %v", recipeId)
-			c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
-		} else {
-			log.Printf("Failed to find recpie, database error")
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to find recipe"})
+	val, err := h.redisClient.Get(h.ctx, "recipe:"+recipeId).Result()
+	if err == redis.Nil {
+		log.Println("Request sent to MongoDB")
+		log.Printf("Fetching recipe with id: %v", recipeId)
+		var recipe models.Recipe
+		objectId, err := bson.ObjectIDFromHex(recipeId)
+		if err != nil {
+			log.Printf("Failed to convert ID to ObjectID: %v", err)
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
+			return
 		}
+		err = h.collection.FindOne(h.ctx, bson.M{"_id": objectId}).Decode(&recipe)
+		if err != nil {
+			if err == mongo.ErrNoDocuments {
+				log.Printf("Failed to find recipe with id: %v", recipeId)
+				c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
+			} else {
+				log.Printf("Failed to find recpie, database error")
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to find recipe"})
+			}
+			return
+		}
+		//update redis cache
+		data, _ := json.Marshal(recipe)
+		log.Println("Storing recipe in redis")
+		h.redisClient.Set(h.ctx, "recipe:"+recipeId, string(data), 0)
+		c.JSON(http.StatusOK, recipe)
+
+	} else if err != nil {
+		log.Printf("Failed to fetch recipes: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch recipes"})
 		return
+	} else {
+		log.Println("Found recipe in redis ")
+		recipe := make([]models.Recipe, 0)
+		json.Unmarshal([]byte(val), &recipe)
+		c.JSON(http.StatusOK, recipe)
 	}
-	c.JSON(http.StatusOK, recipe)
+
 }
 
 // Swagger Documentation

@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"framework-api/handlers"
 	"os"
+	"strings"
 
 	_ "framework-api/docs"
 	"log"
@@ -60,11 +62,28 @@ func init() {
 	log.Print("Connected to mongodb collection")
 
 	//Setup Redis
-	redisClient = redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379",
-		Password: "", // no password set
-		DB:       0,  // use default DB
-	})
+	//redisAddr := os.Getenv("REDIS_ADDR")
+	//redisPass := os.Getenv("REDIS_PASS")
+	//Heroku
+	redisURL := os.Getenv("REDIS_URL")
+	if redisURL == "" {
+		redisURL = "redis://localhost:6379/0"
+	}
+	opt, err := redis.ParseURL(redisURL)
+	if err != nil {
+		log.Fatal("Failed to parse redis url", err)
+	}
+	if strings.HasPrefix(redisURL, "rediss://") {
+		opt.TLSConfig = &tls.Config{
+			InsecureSkipVerify: true,
+		}
+	}
+	redisClient = redis.NewClient(opt)
+	//redisClient = redis.NewClient(&redis.Options{
+	//	Addr:     redisAddr,
+	//	Password: redisPass, // no password set
+	//	DB:       0,         // use default DB
+	//})
 	if err := redisClient.Ping(ctx).Err(); err != nil {
 		log.Fatal("Failed to connect to redis", err)
 	}
