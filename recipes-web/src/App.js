@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import './App.css';
 
+const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL).replace(/\/$/, '');
+
 function App() {
     const [recipes, setRecipes] = useState([]);
 
@@ -12,7 +14,7 @@ function App() {
     const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
     useEffect(() => {
-        fetch("http://localhost:8088/recipes")
+        fetch(`${API_BASE_URL}/recipes`)
             .then(res => res.json())
             .then(data => {
                 setRecipes(data);
@@ -29,7 +31,7 @@ function App() {
         setSearchedRecipe(null);
 
         try {
-            const response = await fetch(`http://localhost:8088/recipes/search?q=${encodeURIComponent(query)}`);
+            const response = await fetch(`${API_BASE_URL}/recipes/search?q=${encodeURIComponent(query)}`);
             if (!response.ok) {
                 throw new Error("Search failed");
             }
@@ -53,7 +55,7 @@ function App() {
         setSearchError("");
 
         try {
-            const response = await fetch(`http://localhost:8088/recipe/${id}`);
+            const response = await fetch(`${API_BASE_URL}/recipe/${id}`);
             if (!response.ok) {
                 throw new Error("Recipe not found");
             }
@@ -117,7 +119,7 @@ function App() {
                     <div className="recipe-grid" style={{ gridTemplateColumns: 'minmax(300px, 500px)' }}>
                         <div className="recipe-card">
                             <img
-                                src={searchedRecipe.imageUrl ? `http://localhost:8088/${searchedRecipe.imageUrl}` : getRecipeImage(searchedRecipe.id)}
+                                src={searchedRecipe.imageUrl ? `${API_BASE_URL}/${searchedRecipe.imageUrl}` : getRecipeImage(searchedRecipe.id)}
                                 alt={searchedRecipe.name}
                                 className="recipe-image"
                             />
@@ -168,7 +170,7 @@ function App() {
                         {searchResults.map((recipe) => (
                             <div key={recipe.id} className="recipe-card">
                                 <img
-                                    src={recipe.imageUrl ? `http://localhost:8088/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
+                                    src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
                                     alt={recipe.name}
                                     className="recipe-image"
                                 />
@@ -203,7 +205,7 @@ function App() {
                         {recipes && recipes.map((recipe) => (
                             <div key={recipe.id} className="recipe-card">
                                 <img
-                                    src={recipe.imageUrl ? `http://localhost:8088/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
+                                    src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
                                     alt={recipe.name}
                                     className="recipe-image"
                                 />
