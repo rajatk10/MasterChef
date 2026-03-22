@@ -12,11 +12,12 @@ import (
 	"time"
 
 	"github.com/elastic/go-elasticsearch/v9"
+	//"github.com/elastic/go-elasticsearch/v7"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
-	"go.uber.org/zap"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.uber.org/zap"
 )
 
 type RecipeHandler struct {
@@ -35,10 +36,6 @@ func NewRecipesHandler(ctx context.Context, collection *mongo.Collection, redisC
 		redisClient:   redisClient,
 		elasticClient: elasticClient,
 	}
-}
-
-func (h *RecipeHandler) HomePageHandler(c *gin.Context) {
-	c.HTML(http.StatusOK, "home.html", nil)
 }
 
 // Swagger Documentation
@@ -179,6 +176,8 @@ func (h *RecipeHandler) InsertRecipe(c *gin.Context) {
 	err = h.insertRecipeInElasticstore(Recipe)
 	if err != nil {
 		zap.L().Error("Failed to insert recipe in elastic store", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to insert recipe in elastic store"})
+		return
 	}
 	c.JSON(http.StatusCreated, Recipe)
 }
@@ -239,6 +238,8 @@ func (h *RecipeHandler) UpdateRecipeById(c *gin.Context) {
 	err = h.insertRecipeInElasticstore(recipe)
 	if err != nil {
 		zap.L().Error("Failed to insert recipe in elastic store", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to insert recipe in elastic store"})
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": msg})
 }
