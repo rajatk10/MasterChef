@@ -1,19 +1,74 @@
-.recipes {
+* {
+    box-sizing: border-box;
+}
 
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f6f8fb;
+    color: #1f2937;
+}
+
+.hero {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: center;
+    padding: 2.5rem;
+}
+
+.hero-content h1 {
+    margin: 0 0 0.75rem;
+    font-size: 2rem;
+}
+
+.hero-content p {
+    margin: 0 0 1.25rem;
+    color: #4b5563;
+    max-width: 520px;
+}
+
+.auth-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.btn {
+    display: inline-block;
+    text-decoration: none;
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.btn-primary {
+    background: #111827;
+    color: #ffffff;
+}
+
+.btn-secondary {
+    background: #e5e7eb;
+    color: #111827;
+}
+
+.hero-image-wrap {
+    display: flex;
+    justify-content: center;
+}
+
+.hero-image {
     width: 100%;
-
+    max-width: 640px;
+    height: auto;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
 }
 
-.recipe {
-
-    width: 50%;
-
-    float: left;
-
-}
-
-.recipe img {
-
-    height: 320px;
-
+@media (max-width: 900px) {
+    .hero {
+        grid-template-columns: 1fr;
+        padding: 1.25rem;
+    }
 }
