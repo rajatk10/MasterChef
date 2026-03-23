@@ -2,9 +2,26 @@ import React, { useState, useEffect } from 'react';
 import './App.css';
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL).replace(/\/$/, '');
+const TOKEN_KEY = 'accessToken';
 
 function App() {
     const [recipes, setRecipes] = useState([]);
+    const [accessToken, setAccessToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
+
+    const [authMode, setAuthMode] = useState("signin");
+    const [authForm, setAuthForm] = useState({ username: "", password: "", email: "" });
+    const [authError, setAuthError] = useState("");
+    const [authMessage, setAuthMessage] = useState("");
+
+    const [createForm, setCreateForm] = useState({
+        name: "",
+        tags: "",
+        ingredients: "",
+        instructions: "",
+        imageUrl: "",
+    });
+    const [createError, setCreateError] = useState("");
+    const [createMessage, setCreateMessage] = useState("");
 
     const [searchText, setSearchText] = useState("");
     const [searchResults, setSearchResults] = useState([]);
@@ -77,6 +94,149 @@ function App() {
         setSearchError("");
     };
 
+    const toList = (value) => value.split(",").map((v) => v.trim()).filter(Boolean);
+
+    const handleAuthFieldChange = (field, value) => {
+        setAuthForm((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const handleCreateFieldChange = (field, value) => {
+        setCreateForm((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const fetchRecipes = async () => {
+        try {
+            const res = await fetch(`${API_BASE_URL}/recipes`);
+            const data = await res.json();
+            setRecipes(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error("[FETCH_RECIPES_FAILED]", err);
+        }
+    };
+
+    const handleSignIn = async (e) => {
+        e.preventDefault();
+        setAuthError("");
+        setAuthMessage("");
+        try {
+            const payload = {
+                username: authForm.username,
+                password: authForm.password,
+            };
+
+            const response = await fetch(`${API_BASE_URL}/signin`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                console.error("[SIGNIN_FAILED]", { status: response.status, response: data });
+                throw new Error(data.error || "Sign in failed");
+            }
+
+            if (!data.accessToken) {
+                console.error("[SIGNIN_FAILED_MISSING_TOKEN]", data);
+                throw new Error("accessToken missing in /signin response");
+            }
+
+            localStorage.setItem(TOKEN_KEY, data.accessToken);
+            setAccessToken(data.accessToken);
+            setAuthMessage("Signed in successfully");
+            setAuthForm((prev) => ({ ...prev, password: "" }));
+        } catch (err) {
+            console.error("[SIGNIN_EXCEPTION]", err);
+            setAuthError(err.message || "Sign in failed");
+        }
+    };
+
+    const handleSignUp = async (e) => {
+        e.preventDefault();
+        setAuthError("");
+        setAuthMessage("");
+        try {
+            const payload = {
+                username: authForm.username,
+                password: authForm.password,
+                email: authForm.email,
+            };
+
+            const response = await fetch(`${API_BASE_URL}/signup`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                console.error("[SIGNUP_FAILED]", { status: response.status, response: data });
+                throw new Error(data.error || "Sign up failed");
+            }
+
+            setAuthMessage(data.message || "Signed up successfully. Please sign in.");
+            setAuthMode("signin");
+        } catch (err) {
+            console.error("[SIGNUP_EXCEPTION]", err);
+            setAuthError(err.message || "Sign up failed");
+        }
+    };
+
+    const handleSignOut = () => {
+        localStorage.removeItem(TOKEN_KEY);
+        setAccessToken("");
+        setAuthMessage("Signed out");
+        setCreateMessage("");
+    };
+
+    const handleCreateRecipe = async (e) => {
+        e.preventDefault();
+        setCreateError("");
+        setCreateMessage("");
+
+        if (!accessToken) {
+            const msg = "Please sign in first";
+            console.error("[CREATE_RECIPE_BLOCKED_UNAUTH]", msg);
+            setCreateError(msg);
+            return;
+        }
+
+        try {
+            const payload = {
+                name: createForm.name,
+                tags: toList(createForm.tags),
+                ingredients: toList(createForm.ingredients),
+                instructions: toList(createForm.instructions),
+                imageUrl: createForm.imageUrl,
+            };
+
+            const response = await fetch(`${API_BASE_URL}/recipe`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                console.error("[CREATE_RECIPE_FAILED]", { status: response.status, response: data });
+                throw new Error(data.error || "Failed to create recipe");
+            }
+
+            setCreateMessage("Recipe created successfully");
+            setCreateForm({ name: "", tags: "", ingredients: "", instructions: "", imageUrl: "" });
+            await fetchRecipes();
+        } catch (err) {
+            console.error("[CREATE_RECIPE_EXCEPTION]", err);
+            setCreateError(err.message || "Failed to create recipe");
+        }
+    };
+
     const backToResults = () => {
         setSearchedRecipe(null);
     };
@@ -90,6 +250,68 @@ function App() {
             <header>
                 <h1>Recipe Platform</h1>
             </header>
+
+            <div style={{ margin: "16px 0", border: "1px solid #ddd", padding: "12px", borderRadius: "8px" }}>
+                <h3>{authMode === "signin" ? "Sign In" : "Sign Up"}</h3>
+                <form onSubmit={authMode === "signin" ? handleSignIn : handleSignUp}>
+                    <input
+                        className="search-input"
+                        type="text"
+                        placeholder="Username"
+                        value={authForm.username}
+                        onChange={(e) => handleAuthFieldChange("username", e.target.value)}
+                    />
+                    <input
+                        className="search-input"
+                        type="password"
+                        placeholder="Password"
+                        value={authForm.password}
+                        onChange={(e) => handleAuthFieldChange("password", e.target.value)}
+                    />
+                    {authMode === "signup" && (
+                        <input
+                            className="search-input"
+                            type="email"
+                            placeholder="Email"
+                            value={authForm.email}
+                            onChange={(e) => handleAuthFieldChange("email", e.target.value)}
+                        />
+                    )}
+                    <button className="btn btn-primary" type="submit">
+                        {authMode === "signin" ? "Sign In" : "Sign Up"}
+                    </button>
+                    <button
+                        className="btn btn-secondary"
+                        type="button"
+                        onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
+                    >
+                        Switch to {authMode === "signin" ? "Sign Up" : "Sign In"}
+                    </button>
+                    {accessToken && (
+                        <button className="btn btn-secondary" type="button" onClick={handleSignOut}>Sign Out</button>
+                    )}
+                </form>
+                {authMessage && <p style={{ color: "green" }}>{authMessage}</p>}
+                {authError && <p className="error-message">{authError}</p>}
+            </div>
+
+            <div style={{ margin: "16px 0", border: "1px solid #ddd", padding: "12px", borderRadius: "8px" }}>
+                <h3>Create Recipe</h3>
+                {!accessToken ? (
+                    <p>Please sign in to create a recipe.</p>
+                ) : (
+                    <form onSubmit={handleCreateRecipe}>
+                        <input className="search-input" placeholder="Name" value={createForm.name} onChange={(e) => handleCreateFieldChange("name", e.target.value)} />
+                        <input className="search-input" placeholder="Tags (comma separated)" value={createForm.tags} onChange={(e) => handleCreateFieldChange("tags", e.target.value)} />
+                        <input className="search-input" placeholder="Ingredients (comma separated)" value={createForm.ingredients} onChange={(e) => handleCreateFieldChange("ingredients", e.target.value)} />
+                        <input className="search-input" placeholder="Instructions (comma separated)" value={createForm.instructions} onChange={(e) => handleCreateFieldChange("instructions", e.target.value)} />
+                        <input className="search-input" placeholder="Image URL (e.g. static/images/pasta.jpg)" value={createForm.imageUrl} onChange={(e) => handleCreateFieldChange("imageUrl", e.target.value)} />
+                        <button className="btn btn-primary" type="submit">Create Recipe</button>
+                    </form>
+                )}
+                {createMessage && <p style={{ color: "green" }}>{createMessage}</p>}
+                {createError && <p className="error-message">{createError}</p>}
+            </div>
 
             <div className="search-container">
                 <input
