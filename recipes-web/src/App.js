@@ -248,228 +248,234 @@ function App() {
     return (
         <div className="App">
             <header>
-                <h1>Recipe Platform</h1>
+                <h1>Welcome to MasterChef</h1>
             </header>
 
-            <div style={{ margin: "16px 0", border: "1px solid #ddd", padding: "12px", borderRadius: "8px" }}>
-                <h3>{authMode === "signin" ? "Sign In" : "Sign Up"}</h3>
-                <form onSubmit={authMode === "signin" ? handleSignIn : handleSignUp}>
-                    <input
-                        className="search-input"
-                        type="text"
-                        placeholder="Username"
-                        value={authForm.username}
-                        onChange={(e) => handleAuthFieldChange("username", e.target.value)}
-                    />
-                    <input
-                        className="search-input"
-                        type="password"
-                        placeholder="Password"
-                        value={authForm.password}
-                        onChange={(e) => handleAuthFieldChange("password", e.target.value)}
-                    />
-                    {authMode === "signup" && (
+            <div className="app-layout">
+                <main className="main-column">
+                    <div className="search-container">
                         <input
                             className="search-input"
-                            type="email"
-                            placeholder="Email"
-                            value={authForm.email}
-                            onChange={(e) => handleAuthFieldChange("email", e.target.value)}
+                            type="text"
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                            placeholder="Search recipes by name or tag..."
                         />
-                    )}
-                    <button className="btn btn-primary" type="submit">
-                        {authMode === "signin" ? "Sign In" : "Sign Up"}
-                    </button>
-                    <button
-                        className="btn btn-secondary"
-                        type="button"
-                        onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
-                    >
-                        Switch to {authMode === "signin" ? "Sign Up" : "Sign In"}
-                    </button>
-                    {accessToken && (
-                        <button className="btn btn-secondary" type="button" onClick={handleSignOut}>Sign Out</button>
-                    )}
-                </form>
-                {authMessage && <p style={{ color: "green" }}>{authMessage}</p>}
-                {authError && <p className="error-message">{authError}</p>}
-            </div>
-
-            <div style={{ margin: "16px 0", border: "1px solid #ddd", padding: "12px", borderRadius: "8px" }}>
-                <h3>Create Recipe</h3>
-                {!accessToken ? (
-                    <p>Please sign in to create a recipe.</p>
-                ) : (
-                    <form onSubmit={handleCreateRecipe}>
-                        <input className="search-input" placeholder="Name" value={createForm.name} onChange={(e) => handleCreateFieldChange("name", e.target.value)} />
-                        <input className="search-input" placeholder="Tags (comma separated)" value={createForm.tags} onChange={(e) => handleCreateFieldChange("tags", e.target.value)} />
-                        <input className="search-input" placeholder="Ingredients (comma separated)" value={createForm.ingredients} onChange={(e) => handleCreateFieldChange("ingredients", e.target.value)} />
-                        <input className="search-input" placeholder="Instructions (comma separated)" value={createForm.instructions} onChange={(e) => handleCreateFieldChange("instructions", e.target.value)} />
-                        <input className="search-input" placeholder="Image URL (e.g. static/images/pasta.jpg)" value={createForm.imageUrl} onChange={(e) => handleCreateFieldChange("imageUrl", e.target.value)} />
-                        <button className="btn btn-primary" type="submit">Create Recipe</button>
-                    </form>
-                )}
-                {createMessage && <p style={{ color: "green" }}>{createMessage}</p>}
-                {createError && <p className="error-message">{createError}</p>}
-            </div>
-
-            <div className="search-container">
-                <input
-                    className="search-input"
-                    type="text"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                    placeholder="Search recipes by name or tag..."
-                />
-                <button className="btn btn-primary" onClick={handleSearch} disabled={isSearching}>
-                    {isSearching ? "Searching..." : "Search"}
-                </button>
-                <button className="btn btn-secondary" onClick={clearSearch}>Clear</button>
-            </div>
-
-            <p className="search-hint">Try searches like: paneer, biryani, indian, vegetarian</p>
-
-            {searchError && <p className="error-message">{searchError}</p>}
-
-            {searchedRecipe ? (
-                <div>
-                    <div className="results-actions">
-                        <h2 className="section-title">Recipe Details</h2>
-                        <button className="btn btn-primary" onClick={backToResults}>Back to Results</button>
+                        <button className="btn btn-primary" onClick={handleSearch} disabled={isSearching}>
+                            {isSearching ? "Searching..." : "Search"}
+                        </button>
+                        <button className="btn btn-secondary" onClick={clearSearch}>Clear</button>
                     </div>
-                    <div className="recipe-grid" style={{ gridTemplateColumns: 'minmax(300px, 500px)' }}>
-                        <div className="recipe-card">
-                            <img
-                                src={searchedRecipe.imageUrl ? `${API_BASE_URL}/${searchedRecipe.imageUrl}` : getRecipeImage(searchedRecipe.id)}
-                                alt={searchedRecipe.name}
-                                className="recipe-image"
-                            />
-                            <div className="recipe-content">
-                                <h3 className="recipe-title">{searchedRecipe.name}</h3>
-                                <p className="recipe-id">ID: {searchedRecipe.id}</p>
-                                <div className="recipe-details">
-                                    <strong>Ingredients:</strong>
-                                    {searchedRecipe.ingredients && searchedRecipe.ingredients.length > 0 ? (
-                                        <ul style={{ paddingLeft: "20px", marginTop: "5px" }}>
-                                            {searchedRecipe.ingredients.map((ingredient, index) => (
-                                                <li key={index}>{ingredient}</li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        <p>None</p>
-                                    )}
-                                </div>
 
-                                <div className="recipe-details">
-                                    <strong>Instructions:</strong>
-                                    {searchedRecipe.instructions && searchedRecipe.instructions.length > 0 ? (
-                                        <ol style={{ paddingLeft: "20px", marginTop: "5px" }}>
-                                            {searchedRecipe.instructions.map((instruction, index) => (
-                                                <li key={index}>{instruction}</li>
-                                            ))}
-                                        </ol>
-                                    ) : (
-                                        <p>None</p>
-                                    )}
-                                </div>
-                                <div className="recipe-tags">
-                                    {searchedRecipe.tags ? searchedRecipe.tags.map(tag => (
-                                        <span key={tag} className="tag">{tag}</span>
-                                    )) : <span className="tag">No tags</span>}
+                    <p className="search-hint">Try searches like: paneer, biryani, indian, vegetarian</p>
+
+                    {searchError && <p className="error-message">{searchError}</p>}
+
+                    {searchedRecipe ? (
+                        <div>
+                            <div className="results-actions">
+                                <h2 className="section-title">Recipe Details</h2>
+                                <button className="btn btn-primary" onClick={backToResults}>Back to Results</button>
+                            </div>
+                            <div className="recipe-grid" style={{ gridTemplateColumns: 'minmax(300px, 500px)' }}>
+                                <div className="recipe-card">
+                                    <img
+                                        src={searchedRecipe.imageUrl ? `${API_BASE_URL}/${searchedRecipe.imageUrl}` : getRecipeImage(searchedRecipe.id)}
+                                        alt={searchedRecipe.name}
+                                        className="recipe-image"
+                                    />
+                                    <div className="recipe-content">
+                                        <h3 className="recipe-title">{searchedRecipe.name}</h3>
+                                        <p className="recipe-id">ID: {searchedRecipe.id}</p>
+                                        <div className="recipe-details">
+                                            <strong>Ingredients:</strong>
+                                            {searchedRecipe.ingredients && searchedRecipe.ingredients.length > 0 ? (
+                                                <ul style={{ paddingLeft: "20px", marginTop: "5px" }}>
+                                                    {searchedRecipe.ingredients.map((ingredient, index) => (
+                                                        <li key={index}>{ingredient}</li>
+                                                    ))}
+                                                </ul>
+                                            ) : (
+                                                <p>None</p>
+                                            )}
+                                        </div>
+
+                                        <div className="recipe-details">
+                                            <strong>Instructions:</strong>
+                                            {searchedRecipe.instructions && searchedRecipe.instructions.length > 0 ? (
+                                                <ol style={{ paddingLeft: "20px", marginTop: "5px" }}>
+                                                    {searchedRecipe.instructions.map((instruction, index) => (
+                                                        <li key={index}>{instruction}</li>
+                                                    ))}
+                                                </ol>
+                                            ) : (
+                                                <p>None</p>
+                                            )}
+                                        </div>
+                                        <div className="recipe-tags">
+                                            {searchedRecipe.tags ? searchedRecipe.tags.map(tag => (
+                                                <span key={tag} className="tag">{tag}</span>
+                                            )) : <span className="tag">No tags</span>}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            ) : searchResults.length > 0 ? (
-                <div>
-                    <div className="results-actions">
-                        <h2 className="section-title">Search Results</h2>
-                        <span className="search-meta">{searchResults.length} recipe(s) found</span>
-                    </div>
-                    <div className="recipe-grid">
-                        {searchResults.map((recipe) => (
-                            <div key={recipe.id} className="recipe-card">
-                                <img
-                                    src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
-                                    alt={recipe.name}
-                                    className="recipe-image"
-                                />
-                                <div className="recipe-content">
-                                    <h3 className="recipe-title">{recipe.name}</h3>
-                                    <p className="recipe-id">
-                                        ID:{" "}
-                                        <button
-                                            type="button"
-                                            className="recipe-id-link"
-                                            onClick={() => handleRecipeIdClick(recipe.id)}
-                                            disabled={isLoadingDetail}
-                                        >
-                                            {recipe.id}
-                                        </button>
-                                    </p>
-                                    <p className="recipe-details">Click the highlighted ID to open full recipe details.</p>
-                                    <div className="recipe-tags">
-                                        {recipe.tags ? recipe.tags.map(tag => (
-                                            <span key={tag} className="tag">{tag}</span>
-                                        )) : <span className="tag">No tags</span>}
-                                    </div>
-                                </div>
+                    ) : searchResults.length > 0 ? (
+                        <div>
+                            <div className="results-actions">
+                                <h2 className="section-title">Search Results</h2>
+                                <span className="search-meta">{searchResults.length} recipe(s) found</span>
                             </div>
-                        ))}
-                    </div>
-                </div>
-            ) : (
-                <div>
-                    <h2 className="section-title">All Recipes</h2>
-                    <div className="recipe-grid">
-                        {recipes && recipes.map((recipe) => (
-                            <div key={recipe.id} className="recipe-card">
-                                <img
-                                    src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
-                                    alt={recipe.name}
-                                    className="recipe-image"
-                                />
-                                <div className="recipe-content">
-                                    <h3 className="recipe-title">{recipe.name}</h3>
-                                    <p className="recipe-id">ID: {recipe.id}</p>
-                                    <div className="recipe-details">
-                                        <strong>Ingredients:</strong>
-                                        {recipe.ingredients && recipe.ingredients.length > 0 ? (
-                                            <ul style={{ paddingLeft: "20px", marginTop: "5px" }}>
-                                                {recipe.ingredients.map((ingredient, index) => (
-                                                    <li key={index}>{ingredient}</li>
-                                                ))}
-                                            </ul>
-                                        ) : (
-                                            <p>None</p>
-                                        )}
+                            <div className="recipe-grid">
+                                {searchResults.map((recipe) => (
+                                    <div key={recipe.id} className="recipe-card">
+                                        <img
+                                            src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
+                                            alt={recipe.name}
+                                            className="recipe-image"
+                                        />
+                                        <div className="recipe-content">
+                                            <h3 className="recipe-title">{recipe.name}</h3>
+                                            <p className="recipe-id">
+                                                ID:{" "}
+                                                <button
+                                                    type="button"
+                                                    className="recipe-id-link"
+                                                    onClick={() => handleRecipeIdClick(recipe.id)}
+                                                    disabled={isLoadingDetail}
+                                                >
+                                                    {recipe.id}
+                                                </button>
+                                            </p>
+                                            <p className="recipe-details">Click the highlighted ID to open full recipe details.</p>
+                                            <div className="recipe-tags">
+                                                {recipe.tags ? recipe.tags.map(tag => (
+                                                    <span key={tag} className="tag">{tag}</span>
+                                                )) : <span className="tag">No tags</span>}
+                                            </div>
+                                        </div>
                                     </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div>
+                            <h2 className="section-title">All Recipes</h2>
+                            <div className="recipe-grid">
+                                {recipes && recipes.map((recipe) => (
+                                    <div key={recipe.id} className="recipe-card">
+                                        <img
+                                            src={recipe.imageUrl ? `${API_BASE_URL}/${recipe.imageUrl}` : getRecipeImage(recipe.id)}
+                                            alt={recipe.name}
+                                            className="recipe-image"
+                                        />
+                                        <div className="recipe-content">
+                                            <h3 className="recipe-title">{recipe.name}</h3>
+                                            <p className="recipe-id">ID: {recipe.id}</p>
+                                            <div className="recipe-details">
+                                                <strong>Ingredients:</strong>
+                                                {recipe.ingredients && recipe.ingredients.length > 0 ? (
+                                                    <ul style={{ paddingLeft: "20px", marginTop: "5px" }}>
+                                                        {recipe.ingredients.map((ingredient, index) => (
+                                                            <li key={index}>{ingredient}</li>
+                                                        ))}
+                                                    </ul>
+                                                ) : (
+                                                    <p>None</p>
+                                                )}
+                                            </div>
 
-                                    <div className="recipe-details">
-                                        <strong>Instructions:</strong>
-                                        {recipe.instructions && recipe.instructions.length > 0 ? (
-                                            <ol style={{ paddingLeft: "20px", marginTop: "5px" }}>
-                                                {recipe.instructions.map((instruction, index) => (
-                                                    <li key={index}>{instruction}</li>
-                                                ))}
-                                            </ol>
-                                        ) : (
-                                            <p>None</p>
-                                        )}
+                                            <div className="recipe-details">
+                                                <strong>Instructions:</strong>
+                                                {recipe.instructions && recipe.instructions.length > 0 ? (
+                                                    <ol style={{ paddingLeft: "20px", marginTop: "5px" }}>
+                                                        {recipe.instructions.map((instruction, index) => (
+                                                            <li key={index}>{instruction}</li>
+                                                        ))}
+                                                    </ol>
+                                                ) : (
+                                                    <p>None</p>
+                                                )}
+                                            </div>
+                                            <div className="recipe-tags">
+                                                {recipe.tags ? recipe.tags.map(tag => (
+                                                    <span key={tag} className="tag">{tag}</span>
+                                                )) : <span className="tag">No tags</span>}
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div className="recipe-tags">
-                                        {recipe.tags ? recipe.tags.map(tag => (
-                                            <span key={tag} className="tag">{tag}</span>
-                                        )) : <span className="tag">No tags</span>}
-                                    </div>
-                                </div>
+                                ))}
                             </div>
-                        ))}
-                    </div>
-                </div>
-            )}
+                        </div>
+                    )}
+                </main>
+
+                <aside className="side-column">
+                    <section className="side-panel">
+                        <h3>{authMode === "signin" ? "Sign In" : "Sign Up"}</h3>
+                        <form onSubmit={authMode === "signin" ? handleSignIn : handleSignUp}>
+                            <input
+                                className="search-input"
+                                type="text"
+                                placeholder="Username"
+                                value={authForm.username}
+                                onChange={(e) => handleAuthFieldChange("username", e.target.value)}
+                            />
+                            <input
+                                className="search-input"
+                                type="password"
+                                placeholder="Password"
+                                value={authForm.password}
+                                onChange={(e) => handleAuthFieldChange("password", e.target.value)}
+                            />
+                            {authMode === "signup" && (
+                                <input
+                                    className="search-input"
+                                    type="email"
+                                    placeholder="Email"
+                                    value={authForm.email}
+                                    onChange={(e) => handleAuthFieldChange("email", e.target.value)}
+                                />
+                            )}
+                            <button className="btn btn-primary" type="submit">
+                                {authMode === "signin" ? "Sign In" : "Sign Up"}
+                            </button>
+                            <button
+                                className="btn btn-secondary"
+                                type="button"
+                                onClick={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
+                            >
+                                Switch to {authMode === "signin" ? "Sign Up" : "Sign In"}
+                            </button>
+                            {accessToken && (
+                                <button className="btn btn-secondary" type="button" onClick={handleSignOut}>Sign Out</button>
+                            )}
+                        </form>
+                        {authMessage && <p style={{ color: "green" }}>{authMessage}</p>}
+                        {authError && <p className="error-message">{authError}</p>}
+                    </section>
+
+                    <section className="side-panel">
+                        <h3>Create Recipe</h3>
+                        {!accessToken ? (
+                            <p>Please sign in to create a recipe.</p>
+                        ) : (
+                            <form onSubmit={handleCreateRecipe}>
+                                <input className="search-input" placeholder="Name" value={createForm.name} onChange={(e) => handleCreateFieldChange("name", e.target.value)} />
+                                <input className="search-input" placeholder="Tags (comma separated)" value={createForm.tags} onChange={(e) => handleCreateFieldChange("tags", e.target.value)} />
+                                <input className="search-input" placeholder="Ingredients (comma separated)" value={createForm.ingredients} onChange={(e) => handleCreateFieldChange("ingredients", e.target.value)} />
+                                <input className="search-input" placeholder="Instructions (comma separated)" value={createForm.instructions} onChange={(e) => handleCreateFieldChange("instructions", e.target.value)} />
+                                <input className="search-input" placeholder="Image URL (e.g. static/images/pasta.jpg)" value={createForm.imageUrl} onChange={(e) => handleCreateFieldChange("imageUrl", e.target.value)} />
+                                <button className="btn btn-primary" type="submit">Create Recipe</button>
+                            </form>
+                        )}
+                        {createMessage && <p style={{ color: "green" }}>{createMessage}</p>}
+                        {createError && <p className="error-message">{createError}</p>}
+                    </section>
+                </aside>
+            </div>
         </div>
     );
 }
