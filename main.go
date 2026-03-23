@@ -208,7 +208,7 @@ func main() {
 	engine.POST("/signup", jAuthHandler.SignUpHandler)
 	engine.POST("/signout", jAuthHandler.SignOutHandler)
 
-	//engine.Use(jAuthHandler.JAuthMiddleware())
+	engine.Use(jAuthHandler.JAuthMiddleware())
 	engine.POST("/recipe", recipeHandler.InsertRecipe)
 	engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
 	engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
