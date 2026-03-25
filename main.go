@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/elastic/go-elasticsearch/v9"
-	//"github.com/elastic/go-elasticsearch/v7"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -139,7 +138,12 @@ func init() {
 	//if err != nil {
 	//	logger.Fatal("Failed to initialize AWS Cognito JWKS", zap.Error(err))
 	//}
-	recipeHandler = handlers.NewRecipesHandler(ctx, collectionRecipes, redisClient, elasticsearchClient)
+	recipeHandler = handlers.NewRecipesHandler(
+		ctx,
+		handlers.NewMongoRecipeStore(collectionRecipes),
+		handlers.NewRedisCache(redisClient),
+		handlers.NewElasticSearchStore(elasticsearchClient),
+	)
 	//logger.Info("Initialize Authentication Handler")
 	//authHandler = handlers.NewAuthHandler()
 	logger.Debug("Initialize JWT Authentication Handlder")
