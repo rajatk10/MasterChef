@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"framework-api/utils"
-	"strings"
-
 	//"crypto/tls"
 	"framework-api/handlers"
 	"os"
@@ -95,9 +93,7 @@ func init() {
 	redisAddr := os.Getenv("REDIS_ADDR")
 	redisPass := os.Getenv("REDIS_PASS")
 	var redisTlsConfig *tls.Config
-	if strings.HasPrefix(redisAddr, "localhost") {
-		redisPass = ""
-	} else {
+	if redisPass != "" {
 		redisTlsConfig = &tls.Config{
 			InsecureSkipVerify: true,
 		}
@@ -212,13 +208,13 @@ func main() {
 	engine.POST("/signup", jAuthHandler.SignUpHandler)
 	engine.POST("/signout", jAuthHandler.SignOutHandler)
 
-	engine.Use(jAuthHandler.JAuthMiddleware())
-	engine.POST("/recipe", recipeHandler.InsertRecipe)
-	engine.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
-	engine.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
+	protected := engine.Group("/", jAuthHandler.JAuthMiddleware())
+	protected.POST("/recipe", recipeHandler.InsertRecipe)
+	protected.PATCH("/recipe/:id", recipeHandler.UpdateRecipeById)
+	protected.DELETE("/recipe/:id", recipeHandler.DeleteRecipeById)
 	//Setting up CORS
 
-	//engine.Use(jAuthHandler.JAuthMiddleware())
+	//engine.Use(jAuthHandler.JAuthMiddleware()) - this mutates all routes, therefore need to group protected URLs and apply middleware on them selectively
 
 	//start the server
 	port := os.Getenv("PORT")

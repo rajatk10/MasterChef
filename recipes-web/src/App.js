@@ -32,11 +32,17 @@ function App() {
 
     useEffect(() => {
         fetch(`${API_BASE_URL}/recipes`)
-            .then(res => res.json())
-            .then(data => {
-                setRecipes(data);
+            .then(res => {
+                if (!res.ok) throw new Error(`Failed to fetch recipes: ${res.status}`);
+                return res.json();
             })
-            .catch(err => console.error("Error fetching recipes:", err));
+            .then(data => {
+                setRecipes(Array.isArray(data) ? data : []);
+            })
+            .catch(err => {
+                console.error("Error fetching recipes:", err);
+                setRecipes([]);
+            });
     }, []);
 
     const handleSearch = async () => {

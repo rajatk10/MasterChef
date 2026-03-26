@@ -3,9 +3,11 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 type HomeHandler struct {
@@ -39,5 +41,10 @@ func (h *HomeHandler) HomePageHandler(c *gin.Context) {
 			return
 		}
 	}
-	c.HTML(http.StatusOK, "home.html", nil)
+	webBaseURL := os.Getenv("WEB_BASE_URL")
+	zap.L().Info("WEB_BASE_URL : ", zap.String("webBaseURL", webBaseURL))
+	if webBaseURL == "" {
+		zap.L().Error("WEB_BASE_URL is not set")
+	}
+	c.HTML(http.StatusOK, "home.html", gin.H{"WebBaseURL": webBaseURL})
 }

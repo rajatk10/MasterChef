@@ -1,0 +1,33 @@
+# React frontend — not needed in Go image
+recipes-web/
+
+# Pre-built binary from local machine — always rebuild inside Docker
+framework-api
+
+# Test files — not compiled into production binary
+**/*_test.go
+**/*_bench_test.go
+
+# Load test scripts
+loadtest/
+
+# Local config / secrets — injected at runtime via env vars
+.env
+certs/
+
+# Docs / markdown / concepts
+*.md
+learnGin.md
+concepts/
+
+# Logs
+*.log
+
+# Git
+.git/
+.gitignore
+.slugignore
+
+# Docker files themselves
+Dockerfile
+docker-compose.yaml
